@@ -1,0 +1,2208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+<meta name="theme-color" content="#0f0d0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BB Tracker">
+<title>Blood Bowl Tracker</title>
+
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #0f0d0b;
+    --bg-2: #181513;
+    --surface: #252220;
+    --surface-2: #2f2b28;
+    --line: #3a3633;
+    --line-2: #4a4441;
+    --text: #f0e8d8;
+    --text-muted: #8a8580;
+    --text-dim: #5e5955;
+    --owned: #c2392f;
+    --owned-glow: rgba(194, 57, 47, 0.4);
+    --wish: #c9a45a;
+    --wish-glow: rgba(201, 164, 90, 0.35);
+    --damaged: #7c3a4f;
+    --shadow-deep: 0 8px 32px rgba(0,0,0,0.5);
+    --shadow-card: 0 2px 8px rgba(0,0,0,0.4);
+    --pitch: url("pitch.jpg");
+    --radius: 4px;
+    --pad: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow-x: hidden; }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    font-size: 15px;
+    padding-bottom: env(safe-area-inset-bottom);
+    background-image:
+      radial-gradient(circle at 20% 0%, rgba(194, 57, 47, 0.06), transparent 50%),
+      radial-gradient(circle at 80% 100%, rgba(201, 164, 90, 0.04), transparent 50%);
+    background-attachment: fixed;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.6'/></svg>");
+    opacity: 0.04;
+    mix-blend-mode: overlay;
+  }
+
+  /* ====== BOOT SCREEN ====== */
+  .boot {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 999;
+    transition: opacity .3s ease;
+  }
+  .boot.hidden { opacity: 0; pointer-events: none; }
+  .boot-brand { font-family: 'Bungee', cursive; font-size: 28px; letter-spacing: 0.02em; }
+  .boot-brand .accent { color: var(--owned); }
+  .boot-msg {
+    margin-top: 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+  }
+  .boot-msg.error { color: var(--owned); text-transform: none; letter-spacing: 0; max-width: 320px; text-align: center; padding: 0 20px; }
+
+  /* ====== HEADER ====== */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: linear-gradient(180deg, var(--bg) 0%, rgba(15,13,11,0.95) 100%);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: max(env(safe-area-inset-top), 8px) var(--pad) 10px;
+  }
+  .topbar-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; min-height: 36px;
+  }
+  .brand { font-family: 'Bungee', cursive; font-size: 18px; letter-spacing: 0.02em; line-height: 1; }
+  .brand .accent { color: var(--owned); }
+
+  .stat-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; font-weight: 600;
+  }
+  .stat-badge .num { color: var(--owned); font-weight: 700; }
+  .stat-badge .total { color: var(--text-muted); }
+  .stat-badge .pct { color: var(--text-muted); font-size: 11px; }
+
+  .icon-btn {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text);
+    width: 38px; height: 38px;
+    border-radius: var(--radius);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .icon-btn:hover, .icon-btn:active { border-color: var(--owned); color: var(--owned); }
+  .icon-btn svg { width: 18px; height: 18px; }
+
+  /* ====== FACTION SELECTOR ====== */
+  .faction-selector-bar {
+    position: sticky;
+    top: calc(max(env(safe-area-inset-top), 8px) + 56px);
+    z-index: 49;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    padding: 10px var(--pad);
+    display: flex;
+    justify-content: flex-end;
+  }
+  .faction-selector {
+    display: inline-flex; align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    color: var(--text);
+    padding: 9px 12px 9px 14px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all .15s ease;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 200px;
+    justify-content: space-between;
+  }
+  .faction-selector:hover { border-color: var(--owned); }
+  .faction-selector .fs-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 1px;
+    display: block;
+  }
+  .faction-selector .fs-value { font-family: 'Bungee', cursive; font-size: 14px; line-height: 1; letter-spacing: 0.02em; }
+  .faction-selector .fs-stack { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+  .faction-selector .fs-chevron { transition: transform .2s ease; }
+  .faction-selector.is-open .fs-chevron { transform: rotate(180deg); }
+  .faction-selector .fs-count { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--owned); font-weight: 700; }
+  .faction-selector .fs-count .total { color: var(--text-muted); font-weight: 500; }
+
+  .faction-dropdown {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 60;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(3px);
+    display: none;
+    animation: fadeIn .18s ease;
+  }
+  .faction-dropdown.is-open { display: block; }
+  .faction-dropdown-panel {
+    position: absolute;
+    top: 110px; right: var(--pad);
+    width: min(340px, calc(100vw - 28px));
+    max-height: calc(100vh - 130px);
+    background: var(--bg);
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    box-shadow: var(--shadow-deep);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    animation: slideDown .2s ease;
+  }
+  @keyframes slideDown { from { transform: translateY(-8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .faction-dropdown-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-muted);
+    background: var(--surface);
+  }
+  .faction-dropdown-list { overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; }
+  .faction-option {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%;
+    padding: 12px 16px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    cursor: pointer;
+    text-align: left;
+    transition: background .12s ease;
+    font-family: inherit;
+  }
+  .faction-option:hover { background: var(--surface); }
+  .faction-option:last-child { border-bottom: none; }
+  .faction-option.active { background: var(--surface); border-left: 3px solid var(--owned); padding-left: 13px; }
+  .faction-option .fo-name { font-family: 'Bungee', cursive; font-size: 14px; letter-spacing: 0.02em; }
+  .faction-option.active .fo-name { color: var(--owned); }
+  .faction-option .fo-count { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); }
+  .faction-option .fo-count .own { color: var(--owned); font-weight: 700; }
+  .faction-option.is-all { background: var(--bg-2); }
+  .faction-option.is-all .fo-name { color: var(--text); }
+  .faction-option.is-all.active .fo-name { color: var(--owned); }
+  .faction-option-divider { height: 1px; background: var(--line-2); margin: 0; }
+
+  /* ====== FILTERS ====== */
+  .filter-bar {
+    padding: 12px var(--pad) 8px;
+    display: flex; gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .filter-bar::-webkit-scrollbar { display: none; }
+  .filter-chip {
+    flex: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text-muted);
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 12px; font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .15s ease;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: inherit;
+  }
+  .filter-chip:hover { color: var(--text); border-color: var(--line-2); }
+  .filter-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .filter-chip .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .filter-chip[data-filter="owned"] .dot { background: var(--owned); }
+  .filter-chip[data-filter="missing"] .dot { background: var(--text-dim); }
+  .filter-chip[data-filter="wishlist"] .dot { background: var(--wish); }
+  .filter-chip[data-filter="damaged"] .dot { background: var(--damaged); }
+
+  /* ====== FACTION HEADER ====== */
+  .faction-header {
+    padding: 10px var(--pad) 4px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .faction-title { font-family: 'Bungee', cursive; font-size: 26px; letter-spacing: 0.02em; line-height: 1; }
+  .faction-meta {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .add-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: transparent;
+    border: 1px dashed var(--line-2);
+    color: var(--wish);
+    padding: 7px 12px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    transition: all .15s ease;
+  }
+  .add-btn:hover { background: var(--wish); color: var(--bg); border-color: var(--wish); border-style: solid; }
+  .add-btn svg { width: 14px; height: 14px; }
+
+  /* ====== GRID ====== */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding: 10px var(--pad);
+  }
+  @media (min-width: 480px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 720px) { .grid { grid-template-columns: repeat(4, 1fr); gap: 14px; } }
+  @media (min-width: 1024px) { .grid { grid-template-columns: repeat(5, 1fr); } }
+
+  .group-header {
+    grid-column: 1 / -1;
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 14px 4px 6px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 4px;
+  }
+  .group-header:first-child { padding-top: 4px; }
+  .group-header .gh-name { font-family: 'Bungee', cursive; font-size: 18px; letter-spacing: 0.02em; line-height: 1; }
+  .group-header .gh-stat {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .group-header .gh-stat .own { color: var(--owned); font-weight: 700; }
+
+  /* ====== CARD ====== */
+  .card {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform .15s ease, border-color .15s ease, box-shadow .2s ease;
+    display: flex; flex-direction: column;
+  }
+  .card:active { transform: scale(0.98); }
+  .card.is-owned { border-color: var(--owned); box-shadow: 0 0 0 1px var(--owned), 0 4px 16px rgba(194, 57, 47, 0.25); }
+  .card.is-damaged::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(124, 58, 79, 0.18) 6px 8px);
+    pointer-events: none; z-index: 2;
+  }
+
+  .thumb-wrap {
+    position: relative;
+    aspect-ratio: 1 / 1.2;
+    background-image: var(--pitch);
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+    border-bottom: 1px solid var(--line);
+  }
+  .thumb-wrap::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.35) 100%);
+    pointer-events: none;
+  }
+  .thumb {
+    position: relative; z-index: 1;
+    width: 100%; height: 100%;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.55));
+  }
+  .thumb-fallback {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #f0e8d8;
+    font-family: 'Bungee', cursive;
+    font-size: 11px;
+    text-align: center;
+    padding: 8px;
+    z-index: 0;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.85);
+    letter-spacing: 0.05em;
+  }
+  .thumb-fallback .placeholder-icon { display: block; margin: 0 auto 6px; opacity: 0.55; }
+
+  .badges {
+    position: absolute;
+    top: 6px; right: 6px;
+    display: flex; flex-direction: column; gap: 4px;
+    z-index: 3;
+  }
+  .badge {
+    width: 26px; height: 26px;
+    border-radius: var(--radius);
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(15, 13, 11, 0.85);
+    backdrop-filter: blur(4px);
+    border: 1px solid transparent;
+    font-size: 13px; line-height: 1;
+  }
+  .badge.b-owned {
+    background: var(--owned); border-color: var(--owned); color: #fff;
+    font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 12px;
+  }
+  .badge.b-wish { background: var(--wish); border-color: var(--wish); color: var(--bg); }
+  .badge.b-damaged { background: var(--damaged); border-color: var(--damaged); color: #fff; }
+
+  .card-body {
+    padding: 8px 10px 10px;
+    display: flex; flex-direction: column; gap: 2px;
+    position: relative; z-index: 2;
+  }
+  .card-name {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600; font-size: 13px; line-height: 1.25;
+    color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .card-meta {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; color: var(--text-muted); letter-spacing: 0.04em;
+    display: flex; justify-content: space-between; gap: 6px;
+  }
+  .card-meta .num { color: var(--text-dim); flex: none; }
+  .card-meta .code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ====== FACTION STATS BLOCK ====== */
+  .faction-stats {
+    margin: 16px var(--pad) 24px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: var(--radius);
+    position: relative;
+  }
+  .faction-stats::before {
+    content: 'ROSTER';
+    position: absolute;
+    top: -7px; left: 14px;
+    background: var(--bg);
+    padding: 0 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--text-muted);
+  }
+  .stats-headline { font-family: 'Bungee', cursive; font-size: 32px; line-height: 1; margin-bottom: 4px; }
+  .stats-headline .of { color: var(--text-dim); font-size: 18px; margin: 0 4px; }
+  .stats-headline .total-num { color: var(--text-muted); }
+  .stats-pct {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--owned);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+  }
+  .progress {
+    height: 6px;
+    background: var(--bg-2);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    margin-bottom: 14px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--owned) 0%, #e85a45 100%);
+    transition: width .4s ease;
+    box-shadow: 0 0 8px var(--owned-glow);
+  }
+  .stats-breakdown { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat-cell { border-left: 2px solid var(--line); padding: 2px 0 2px 8px; }
+  .stat-cell .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--text-muted); margin-bottom: 2px;
+  }
+  .stat-cell .value { font-family: 'Bungee', cursive; font-size: 18px; line-height: 1; }
+  .stat-cell.owned { border-left-color: var(--owned); } .stat-cell.owned .value { color: var(--owned); }
+  .stat-cell.wish { border-left-color: var(--wish); } .stat-cell.wish .value { color: var(--wish); }
+  .stat-cell.damaged { border-left-color: var(--damaged); } .stat-cell.damaged .value { color: var(--damaged); }
+
+  .empty-state { padding: 60px var(--pad); text-align: center; color: var(--text-muted); }
+  .empty-state .em-title { font-family: 'Bungee', cursive; font-size: 20px; margin-bottom: 8px; color: var(--text); }
+
+  /* ====== MODAL ====== */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    animation: fadeIn .2s ease;
+  }
+  @media (min-width: 720px) { .modal-backdrop { align-items: center; padding: 20px; } }
+  .modal-backdrop.is-open { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: var(--bg);
+    width: 100%;
+    max-width: 520px;
+    max-height: 92vh;
+    overflow-y: auto;
+    border-top: 1px solid var(--line-2);
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    border-radius: 8px 8px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: slideUp .25s ease;
+  }
+  @media (min-width: 720px) { .modal { border: 1px solid var(--line-2); border-radius: 8px; } }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal-thumb {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background-image: var(--pitch);
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+    border-bottom: 1px solid var(--line);
+  }
+  .modal-thumb::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.4) 100%);
+    pointer-events: none;
+  }
+  .modal-thumb img {
+    position: relative; z-index: 1;
+    width: 100%; height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55));
+  }
+  .modal-thumb-fallback {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #f0e8d8;
+    font-family: 'Bungee', cursive;
+    font-size: 16px;
+    z-index: 0;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.85);
+    text-align: center;
+    padding: 20px;
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 10px; right: 10px;
+    z-index: 5;
+    width: 36px; height: 36px;
+    background: rgba(15, 13, 11, 0.9);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 18px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .replace-image-btn {
+    position: absolute;
+    bottom: 10px; right: 10px;
+    z-index: 5;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 11px;
+    background: rgba(15, 13, 11, 0.85);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    color: var(--text);
+    cursor: pointer;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    transition: all .15s ease;
+  }
+  .replace-image-btn:hover { border-color: var(--wish); color: var(--wish); }
+  .replace-image-btn svg { width: 13px; height: 13px; }
+  .reset-image-btn {
+    position: absolute;
+    bottom: 10px; left: 10px;
+    z-index: 5;
+    padding: 7px 10px;
+    background: rgba(15, 13, 11, 0.85);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    cursor: pointer;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 10px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .reset-image-btn:hover { color: var(--text); }
+
+  .modal-body { padding: 18px; }
+  .modal-title { font-family: 'Bungee', cursive; font-size: 24px; line-height: 1.1; margin-bottom: 4px; }
+  .modal-faction {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 16px;
+  }
+  .modal-faction .sep { margin: 0 6px; opacity: 0.5; }
+  .modal-faction .cross-flag { color: var(--wish); font-weight: 600; }
+  .modal-faction .custom-flag { color: var(--wish); font-weight: 600; }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 16px;
+    margin-bottom: 18px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .info-row .info-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+  .info-row .info-value {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px; color: var(--text);
+    word-break: break-word;
+  }
+  .info-row .info-value.mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+  .info-row .info-value.empty { color: var(--text-dim); font-style: italic; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .toggle-row:last-of-type { border-bottom: none; }
+  .toggle-label { flex: 1; display: flex; align-items: center; gap: 10px; }
+  .toggle-label .label-icon {
+    width: 28px; height: 28px;
+    border-radius: var(--radius);
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .toggle-label .label-text { font-weight: 600; font-size: 14px; }
+  .toggle-label .label-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+  .toggle-label .label-stack { display: flex; flex-direction: column; gap: 1px; }
+
+  .switch {
+    position: relative;
+    width: 48px; height: 28px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .2s ease, border-color .2s ease;
+    flex: none;
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 22px; height: 22px;
+    background: var(--text-muted);
+    border-radius: 50%;
+    transition: transform .2s ease, background .2s ease;
+  }
+  .switch.on { background: var(--owned); border-color: var(--owned); }
+  .switch.on::after { transform: translateX(20px); background: #fff; }
+  .switch.wish.on { background: var(--wish); border-color: var(--wish); }
+  .switch.wish.on::after { background: var(--bg); }
+  .switch.damaged.on { background: var(--damaged); border-color: var(--damaged); }
+
+  .qty-row {
+    display: none;
+    align-items: center; justify-content: space-between;
+    padding: 12px 0 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .qty-row.visible { display: flex; }
+  .qty-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+  }
+  .qty-stepper {
+    display: flex; align-items: stretch;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .qty-btn {
+    width: 38px; height: 38px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 18px; font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease;
+    font-family: inherit;
+  }
+  .qty-btn:hover { background: var(--surface-2); }
+  .qty-btn:disabled { color: var(--text-dim); cursor: not-allowed; background: transparent; }
+  .qty-value {
+    min-width: 48px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Bungee', cursive;
+    font-size: 18px;
+    color: var(--owned);
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+  }
+
+  .modal-actions { margin-top: 16px; display: flex; gap: 10px; }
+  .btn-danger {
+    background: transparent;
+    border: 1px solid var(--damaged);
+    color: var(--damaged);
+    padding: 11px 16px;
+    border-radius: var(--radius);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600; font-size: 13px;
+    cursor: pointer;
+    transition: all .15s ease;
+    flex: 1;
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .btn-danger:hover { background: var(--damaged); color: #fff; }
+
+  /* ====== ADD FORM ====== */
+  .form-header {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .form-header .form-title {
+    font-family: 'Bungee', cursive;
+    font-size: 18px; line-height: 1; letter-spacing: 0.02em;
+  }
+  .form-header .form-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+  }
+  .form-body { padding: 18px; }
+  .form-field { margin-bottom: 14px; }
+  .form-field label {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+  .form-field label .req { color: var(--owned); margin-left: 4px; }
+  .form-field input[type="text"] {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    transition: border-color .15s ease;
+  }
+  .form-field input[type="text"]:focus { outline: none; border-color: var(--owned); }
+  .form-field input.invalid { border-color: var(--owned); }
+  .form-field .err-msg {
+    color: var(--owned);
+    font-size: 11px;
+    margin-top: 4px;
+    display: none;
+  }
+  .form-field .err-msg.show { display: block; }
+  .form-actions { margin-top: 8px; display: flex; gap: 10px; }
+  .btn-primary {
+    background: var(--owned);
+    border: 1px solid var(--owned);
+    color: #fff;
+    padding: 11px 16px;
+    border-radius: var(--radius);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600; font-size: 13px;
+    cursor: pointer;
+    transition: all .15s ease;
+    flex: 1;
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .btn-primary:hover { background: #d44b40; }
+
+  /* ====== IMAGE PICKER ACTION SHEET ====== */
+  .picker-sheet {
+    background: var(--bg);
+    width: 100%;
+    max-width: 420px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px 10px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: slideUp .25s ease;
+  }
+  @media (min-width: 720px) { .picker-sheet { border-radius: 10px; } }
+  .picker-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    font-family: 'Bungee', cursive;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+  .picker-header .picker-sub {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 4px;
+    font-weight: normal;
+  }
+  .picker-options { padding: 8px 0; }
+  .picker-opt {
+    display: flex; align-items: center; gap: 14px;
+    width: 100%;
+    padding: 16px 20px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 15px;
+    text-align: left;
+    transition: background .12s ease;
+  }
+  .picker-opt:hover { background: var(--surface); }
+  .picker-opt:last-of-type { border-bottom: none; }
+  .picker-opt .picker-icon {
+    width: 38px; height: 38px;
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--wish);
+    flex: none;
+  }
+  .picker-opt .picker-icon svg { width: 20px; height: 20px; }
+  .picker-opt.cancel { padding: 14px 20px; justify-content: center; }
+  .picker-opt.cancel-text { color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; }
+
+  /* ====== SETTINGS ====== */
+  .menu-list { padding: 8px 0; }
+  .menu-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    transition: background .15s ease;
+    color: var(--text);
+    background: transparent;
+    border-left: none; border-right: none; border-top: none;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    font-size: 14px;
+  }
+  .menu-item:last-child { border-bottom: none; }
+  .menu-item:hover { background: var(--surface); }
+  .menu-item .mi-icon {
+    width: 32px; height: 32px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: none;
+  }
+  .menu-item .mi-text { flex: 1; }
+  .menu-item .mi-title { font-weight: 600; font-size: 14px; margin-bottom: 1px; }
+  .menu-item .mi-sub { font-size: 11px; color: var(--text-muted); }
+
+  /* ====== TOAST ====== */
+  .toast {
+    position: fixed;
+    bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    color: var(--text);
+    padding: 12px 18px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    z-index: 200;
+    transition: transform .3s ease;
+    box-shadow: var(--shadow-deep);
+    max-width: calc(100vw - 32px);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { border-color: var(--owned); }
+
+  /* ====== CONFIRM ====== */
+  .confirm {
+    background: var(--bg);
+    width: calc(100% - 32px);
+    max-width: 360px;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    padding: 24px 20px 20px;
+  }
+  .confirm-title { font-family: 'Bungee', cursive; font-size: 18px; margin-bottom: 8px; color: var(--owned); }
+  .confirm-msg { color: var(--text); font-size: 14px; margin-bottom: 20px; line-height: 1.5; }
+  .confirm-msg strong { color: var(--text); font-weight: 600; }
+  .confirm-actions { display: flex; gap: 8px; }
+  .btn {
+    padding: 11px 16px;
+    border-radius: var(--radius);
+    font-family: inherit;
+    font-weight: 600; font-size: 13px;
+    cursor: pointer;
+    border: 1px solid;
+    background: transparent;
+    flex: 1;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    transition: all .15s ease;
+  }
+  .btn-secondary { border-color: var(--line-2); color: var(--text); }
+  .btn-secondary:hover { background: var(--surface); }
+  .btn-confirm-danger { border-color: var(--owned); background: var(--owned); color: #fff; }
+  .btn-confirm-danger:hover { background: #d44b40; }
+
+  main { position: relative; z-index: 2; }
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div class="boot" id="boot">
+  <div class="boot-brand">BLOOD<span class="accent">/</span>BOWL</div>
+  <div class="boot-msg" id="bootMsg">Loading roster…</div>
+</div>
+
+<header class="topbar">
+  <div class="topbar-row">
+    <div class="brand">BLOOD<span class="accent">/</span>BOWL</div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span id="globalStat" class="stat-badge">
+        <span class="num">0</span><span class="total">/ 0</span><span class="pct">0%</span>
+      </span>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="faction-selector-bar">
+  <button class="faction-selector" id="factionSelector" aria-haspopup="listbox">
+    <span class="fs-stack">
+      <span class="fs-label">Faction</span>
+      <span class="fs-value" id="fsValue">—</span>
+    </span>
+    <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+      <span class="fs-count" id="fsCount"></span>
+      <svg class="fs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </span>
+  </button>
+</div>
+
+<div class="faction-dropdown" id="factionDropdown" role="listbox">
+  <div class="faction-dropdown-panel">
+    <div class="faction-dropdown-header">Select Faction</div>
+    <div class="faction-dropdown-list" id="factionList"></div>
+  </div>
+</div>
+
+<main>
+  <div class="filter-bar" id="filterBar">
+    <button class="filter-chip active" data-filter="all">All</button>
+    <button class="filter-chip" data-filter="owned"><span class="dot"></span>Owned</button>
+    <button class="filter-chip" data-filter="missing"><span class="dot"></span>Missing</button>
+    <button class="filter-chip" data-filter="wishlist"><span class="dot"></span>Wishlist</button>
+    <button class="filter-chip" data-filter="damaged"><span class="dot"></span>Damaged</button>
+  </div>
+
+  <section class="faction-header">
+    <h1 class="faction-title" id="factionTitle">—</h1>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="add-btn" id="addItemBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add
+      </button>
+      <span class="faction-meta" id="factionMeta">2nd Edition</span>
+    </div>
+  </section>
+
+  <div class="grid" id="grid"></div>
+
+  <section class="faction-stats" id="factionStats"></section>
+</main>
+
+<!-- ITEM DETAIL MODAL -->
+<div class="modal-backdrop" id="itemModal" role="dialog" aria-modal="true">
+  <div class="modal" id="itemModalBody"></div>
+</div>
+
+<!-- ADD-TO-CATALOG MODAL -->
+<div class="modal-backdrop" id="addModal" role="dialog" aria-modal="true">
+  <div class="modal" style="max-width: 460px;">
+    <div class="form-header">
+      <div>
+        <div class="form-title">ADD ITEM</div>
+        <div class="form-sub" id="addFormSub">to faction</div>
+      </div>
+      <button class="modal-close" style="position:relative;top:auto;right:auto;" id="addClose">×</button>
+    </div>
+    <div class="form-body">
+      <div class="form-field">
+        <label for="add-name">Name / Role <span class="req">*</span></label>
+        <input type="text" id="add-name" autocomplete="off" maxlength="100" placeholder="e.g. Linesman, Blitzer, Catcher">
+        <div class="err-msg" id="add-name-err">Required</div>
+      </div>
+      <div class="form-field">
+        <label for="add-code">Item Code <span class="req">*</span></label>
+        <input type="text" id="add-code" autocomplete="off" maxlength="40" placeholder="e.g. 2001/14, custom-001">
+        <div class="err-msg" id="add-code-err">Required</div>
+      </div>
+      <div class="form-field">
+        <label for="add-sculptor">Sculptor</label>
+        <input type="text" id="add-sculptor" autocomplete="off" maxlength="80" placeholder="optional">
+      </div>
+      <div class="form-field">
+        <label for="add-citadel">Citadel ID</label>
+        <input type="text" id="add-citadel" autocomplete="off" maxlength="40" placeholder="optional">
+      </div>
+      <div class="toggle-row" style="border-top: 1px solid var(--line); padding-top: 14px;">
+        <div class="toggle-label">
+          <span class="label-icon" style="color: var(--wish); border-color: var(--wish);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          </span>
+          <div class="label-stack">
+            <span class="label-text">Cross-Faction</span>
+            <span class="label-sub">Shared with other factions</span>
+          </div>
+        </div>
+        <div class="switch wish" id="addCrossSwitch"></div>
+      </div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:14px;line-height:1.7">
+        ↳ image stays as placeholder · use Replace Image after adding
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-secondary" id="addCancel">Cancel</button>
+        <button class="btn-primary" id="addSubmit">Add to catalog</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- IMAGE PICKER ACTION SHEET -->
+<div class="modal-backdrop" id="pickerModal" role="dialog" aria-modal="true">
+  <div class="picker-sheet">
+    <div class="picker-header">
+      Image Source
+      <span class="picker-sub">For this miniature</span>
+    </div>
+    <div class="picker-options">
+      <button class="picker-opt" id="pickCamera">
+        <span class="picker-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </span>
+        <span>
+          <div style="font-weight: 600;">Take Photo</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Use the device camera</div>
+        </span>
+      </button>
+      <button class="picker-opt" id="pickLibrary">
+        <span class="picker-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </span>
+        <span>
+          <div style="font-weight: 600;">Choose File</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">From gallery, files, or storage</div>
+        </span>
+      </button>
+      <button class="picker-opt cancel" id="pickCancel">
+        <span class="cancel-text">Cancel</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
+  <div class="modal" style="max-width:420px">
+    <div class="form-header">
+      <div>
+        <div class="form-title">SETTINGS</div>
+      </div>
+      <button class="modal-close" style="position:relative;top:auto;right:auto;" data-close-settings="1">×</button>
+    </div>
+    <div class="menu-list">
+      <button class="menu-item" id="exportBtn">
+        <span class="mi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+        <span class="mi-text">
+          <div class="mi-title">Export Backup</div>
+          <div class="mi-sub">Download full DB + custom images as JSON</div>
+        </span>
+      </button>
+      <button class="menu-item" id="importBtn">
+        <span class="mi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+        <span class="mi-text">
+          <div class="mi-title">Import Backup</div>
+          <div class="mi-sub">Restore from a JSON file (any version)</div>
+        </span>
+      </button>
+      <input type="file" id="importInput" accept="application/json,.json" style="display:none">
+      <button class="menu-item" id="resetBtn">
+        <span class="mi-icon" style="border-color: var(--owned); color: var(--owned);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
+        <span class="mi-text">
+          <div class="mi-title" style="color: var(--owned);">Reset Tracking</div>
+          <div class="mi-sub">Clear owned/wishlist/damaged marks</div>
+        </span>
+      </button>
+    </div>
+    <div style="padding: 16px 18px; border-top: 1px solid var(--line); font-size: 11px; color: var(--text-muted); font-family: 'IBM Plex Mono', monospace; line-height: 1.6;">
+      <div id="dbInfo"></div>
+      <div style="margin-top:6px; opacity: 0.6;">v3.0 · PWA · OFFLINE-CAPABLE</div>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DIALOG -->
+<div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" style="align-items:center; padding: 20px;">
+  <div class="confirm">
+    <div class="confirm-title" id="confirmTitle">Confirm</div>
+    <div class="confirm-msg" id="confirmMsg"></div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" id="confirmCancel">Cancel</button>
+      <button class="btn btn-confirm-danger" id="confirmOK">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Hidden inputs for the two image-source paths -->
+<input type="file" id="imageInputCamera" accept="image/*" capture="environment" style="display:none">
+<input type="file" id="imageInputLibrary" accept="image/*" style="display:none">
+
+<script>
+(() => {
+  'use strict';
+
+  // ========== CONSTANTS ==========
+  const STATE_KEY = 'bbtracker_state_v1';
+  const DELETIONS_KEY = 'bbtracker_deletions_v3';
+  const ADDITIONS_KEY = 'bbtracker_additions_v3';
+  const MIGRATION_FLAG = 'bbtracker_migration_v3_done';
+  const LEGACY_CATALOG_KEY = 'bbtracker_catalog_v1';
+  const ALL_FACTIONS = '__all__';
+  const APP_VERSION = 3;
+  const IMAGE_MAX_DIM = 800;
+  const IMAGE_QUALITY = 0.82;
+  const SEED_URL = 'catalog_seed.json';
+
+  // ========== STATE ==========
+  let SEED_CATALOG = [];
+  let CATALOG = [];
+  let STATE = {};
+  let IMAGE_MAP = new Map();   // itemId -> objectURL (for custom images)
+  let currentFaction = null;
+  let currentFilter = 'all';
+  let openItemId = null;
+  let imageReplaceTargetId = null;
+
+  // ========== LOCAL STORAGE HELPERS ==========
+  function loadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { console.warn(`Bad JSON in ${key}:`, e); return fallback; }
+  }
+  function saveJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch (e) { toast('Storage failed: ' + e.message, true); }
+  }
+
+  function loadState() { return loadJSON(STATE_KEY, {}); }
+  function saveState() { saveJSON(STATE_KEY, STATE); }
+  function loadDeletions() { return new Set(loadJSON(DELETIONS_KEY, [])); }
+  function saveDeletions(set) { saveJSON(DELETIONS_KEY, [...set]); }
+  function loadAdditions() { return loadJSON(ADDITIONS_KEY, []); }
+  function saveAdditions(arr) { saveJSON(ADDITIONS_KEY, arr); }
+
+  function getItemState(id) {
+    return STATE[id] || { have: false, quantity: 0, wishlist: false, damaged: false };
+  }
+  function setItemState(id, patch) {
+    const cur = getItemState(id);
+    STATE[id] = { ...cur, ...patch };
+    if (!STATE[id].have) STATE[id].quantity = 0;
+    if (STATE[id].have && STATE[id].quantity < 1) STATE[id].quantity = 1;
+    if (!STATE[id].have && !STATE[id].wishlist && !STATE[id].damaged) {
+      delete STATE[id];
+    }
+    saveState();
+  }
+
+  // ========== MIGRATION (v2 full-catalog → v3 delta) ==========
+  function migrateLegacyCatalog() {
+    if (localStorage.getItem(MIGRATION_FLAG)) return;
+    const old = loadJSON(LEGACY_CATALOG_KEY, null);
+    if (!old || !Array.isArray(old)) {
+      localStorage.setItem(MIGRATION_FLAG, '1');
+      return;
+    }
+    try {
+      const seedIds = new Set(SEED_CATALOG.map(i => i.id));
+      const oldIds = new Set(old.map(i => i.id));
+      const deletions = [...seedIds].filter(id => !oldIds.has(id));
+      const additions = old.filter(i => !seedIds.has(i.id));
+      saveDeletions(new Set(deletions));
+      saveAdditions(additions);
+      localStorage.setItem(MIGRATION_FLAG, '1');
+      // We deliberately leave LEGACY_CATALOG_KEY in place for one cycle as a safety net.
+      console.log(`Migrated v2→v3: ${deletions.length} deletions, ${additions.length} additions`);
+    } catch (e) {
+      console.warn('Migration failed:', e);
+    }
+  }
+
+  // ========== CATALOG ==========
+  function buildEffectiveCatalog() {
+    const deletions = loadDeletions();
+    const additions = loadAdditions();
+    return SEED_CATALOG
+      .filter(i => !deletions.has(i.id))
+      .concat(additions);
+  }
+  function isSeedItem(id) {
+    return SEED_CATALOG.some(i => i.id === id);
+  }
+  function deleteCatalogItem(id) {
+    if (isSeedItem(id)) {
+      const dels = loadDeletions();
+      dels.add(id);
+      saveDeletions(dels);
+    } else {
+      const adds = loadAdditions().filter(i => i.id !== id);
+      saveAdditions(adds);
+    }
+    delete STATE[id];
+    saveState();
+    CATALOG = buildEffectiveCatalog();
+  }
+  function addCatalogItem(item) {
+    const adds = loadAdditions();
+    adds.push(item);
+    saveAdditions(adds);
+    CATALOG = buildEffectiveCatalog();
+  }
+  function getFactionList() {
+    const seen = new Set();
+    const out = [];
+    for (const item of CATALOG) {
+      if (!seen.has(item.faction)) { seen.add(item.faction); out.push(item.faction); }
+    }
+    return out;
+  }
+  function itemsByFaction(faction) {
+    return CATALOG.filter(i => i.faction === faction).sort((a, b) => a.item_order - b.item_order);
+  }
+  function applyFilter(items) {
+    if (currentFilter === 'all') return items;
+    return items.filter(i => {
+      const s = getItemState(i.id);
+      switch (currentFilter) {
+        case 'owned':    return s.have;
+        case 'missing':  return !s.have;
+        case 'wishlist': return s.wishlist;
+        case 'damaged':  return s.damaged;
+        default: return true;
+      }
+    });
+  }
+  function nextItemOrder(faction) {
+    const items = itemsByFaction(faction);
+    if (!items.length) return 1;
+    return Math.max(...items.map(i => i.item_order || 0)) + 1;
+  }
+  function nextFactionOrder(faction) {
+    const sample = CATALOG.find(i => i.faction === faction);
+    return sample ? sample.faction_order : (CATALOG.length ? Math.max(...CATALOG.map(i => i.faction_order || 0)) + 1 : 1);
+  }
+
+  // ========== INDEXEDDB (custom images) ==========
+  let _db = null;
+  function openDB() {
+    if (_db) return Promise.resolve(_db);
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('bbtracker', 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('images')) {
+          db.createObjectStore('images');
+        }
+      };
+      req.onsuccess = (e) => { _db = e.target.result; resolve(_db); };
+      req.onerror = (e) => reject(e.target.error);
+    });
+  }
+  function idbPut(id, blob) {
+    return openDB().then(db => new Promise((res, rej) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put(blob, id);
+      tx.oncomplete = () => res();
+      tx.onerror = (e) => rej(e.target.error);
+    }));
+  }
+  function idbDelete(id) {
+    return openDB().then(db => new Promise((res, rej) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').delete(id);
+      tx.oncomplete = () => res();
+      tx.onerror = (e) => rej(e.target.error);
+    }));
+  }
+  function idbGetAll() {
+    return openDB().then(db => new Promise((res, rej) => {
+      const tx = db.transaction('images', 'readonly');
+      const store = tx.objectStore('images');
+      const result = new Map();
+      const req = store.openCursor();
+      req.onsuccess = (e) => {
+        const cur = e.target.result;
+        if (cur) { result.set(cur.key, cur.value); cur.continue(); }
+        else res(result);
+      };
+      req.onerror = (e) => rej(e.target.error);
+    }));
+  }
+  function idbClear() {
+    return openDB().then(db => new Promise((res, rej) => {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').clear();
+      tx.oncomplete = () => res();
+      tx.onerror = (e) => rej(e.target.error);
+    }));
+  }
+  async function loadAllImages() {
+    for (const url of IMAGE_MAP.values()) URL.revokeObjectURL(url);
+    IMAGE_MAP.clear();
+    try {
+      const blobs = await idbGetAll();
+      for (const [id, blob] of blobs) IMAGE_MAP.set(id, URL.createObjectURL(blob));
+    } catch (e) { console.error('Failed loading images:', e); }
+  }
+  function imageSrcForItem(item) {
+    if (IMAGE_MAP.has(item.id)) return IMAGE_MAP.get(item.id);
+    return item.thumbnail_file || '';
+  }
+  function hasCustomImage(item) { return IMAGE_MAP.has(item.id); }
+
+  // ========== IMAGE PROCESSING ==========
+  function loadImageEl(src) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error('Image failed to load'));
+      img.src = src;
+    });
+  }
+  async function processFileToBlob(file) {
+    if (!file.type.startsWith('image/')) throw new Error('Not an image file');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await loadImageEl(url);
+      let w = img.naturalWidth, h = img.naturalHeight;
+      if (w > IMAGE_MAX_DIM || h > IMAGE_MAX_DIM) {
+        const s = Math.min(IMAGE_MAX_DIM / w, IMAGE_MAX_DIM / h);
+        w = Math.round(w * s); h = Math.round(h * s);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      return await new Promise(res => canvas.toBlob(res, 'image/jpeg', IMAGE_QUALITY));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  function blobToDataURL(blob) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+  function dataURLToBlob(dataUrl) {
+    const [meta, b64] = dataUrl.split(',');
+    const mime = (meta.match(/:(.*?);/) || [, 'image/jpeg'])[1];
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  // ========== STATS ==========
+  function computeFactionStats(faction) {
+    const items = itemsByFaction(faction);
+    let owned = 0, wish = 0, damaged = 0, totalUnits = 0;
+    for (const i of items) {
+      const s = getItemState(i.id);
+      if (s.have) { owned++; totalUnits += s.quantity || 1; }
+      if (s.wishlist) wish++;
+      if (s.damaged) damaged++;
+    }
+    return { total: items.length, owned, wish, damaged, totalUnits };
+  }
+  function computeGlobalStats() {
+    let owned = 0, wish = 0, damaged = 0, totalUnits = 0;
+    for (const i of CATALOG) {
+      const s = getItemState(i.id);
+      if (s.have) { owned++; totalUnits += s.quantity || 1; }
+      if (s.wishlist) wish++;
+      if (s.damaged) damaged++;
+    }
+    return { total: CATALOG.length, owned, wish, damaged, totalUnits };
+  }
+
+  // ========== RENDER ==========
+  function renderHeader() {
+    const isAll = currentFaction === ALL_FACTIONS;
+    const titleEl = document.getElementById('factionTitle');
+    const metaEl = document.getElementById('factionMeta');
+    const addBtn = document.getElementById('addItemBtn');
+
+    if (isAll) {
+      titleEl.textContent = 'All Factions';
+      metaEl.textContent = `${getFactionList().length} factions · ${CATALOG.length} items`;
+      addBtn.style.display = 'none';
+    } else if (currentFaction) {
+      titleEl.textContent = currentFaction;
+      const items = itemsByFaction(currentFaction);
+      metaEl.textContent = items.length ? `${items[0].game_edition} · ${items.length} models` : '';
+      addBtn.style.display = '';
+    } else {
+      titleEl.textContent = '—';
+      metaEl.textContent = '';
+      addBtn.style.display = 'none';
+    }
+
+    const g = computeGlobalStats();
+    const pct = g.total ? Math.round(g.owned / g.total * 100) : 0;
+    document.getElementById('globalStat').innerHTML =
+      `<span class="num">${g.owned}</span><span class="total">/ ${g.total}</span><span class="pct">${pct}%</span>`;
+
+    document.getElementById('fsValue').textContent = isAll ? 'ALL FACTIONS' : (currentFaction || '—');
+    if (isAll) {
+      document.getElementById('fsCount').innerHTML = `${g.owned}<span class="total">/${g.total}</span>`;
+    } else if (currentFaction) {
+      const fs = computeFactionStats(currentFaction);
+      document.getElementById('fsCount').innerHTML = `${fs.owned}<span class="total">/${fs.total}</span>`;
+    } else {
+      document.getElementById('fsCount').textContent = '';
+    }
+  }
+
+  function renderFactionDropdown() {
+    const factions = getFactionList();
+    const list = document.getElementById('factionList');
+    const g = computeGlobalStats();
+
+    let html = `<button class="faction-option is-all ${currentFaction === ALL_FACTIONS ? 'active' : ''}" data-faction="${ALL_FACTIONS}">
+      <span class="fo-name">All Factions</span>
+      <span class="fo-count"><span class="own">${g.owned}</span>/${g.total}</span>
+    </button>
+    <div class="faction-option-divider"></div>`;
+
+    html += factions.map(f => {
+      const s = computeFactionStats(f);
+      return `<button class="faction-option ${f === currentFaction ? 'active' : ''}" data-faction="${escapeAttr(f)}">
+        <span class="fo-name">${escapeHtml(f)}</span>
+        <span class="fo-count"><span class="own">${s.owned}</span>/${s.total}</span>
+      </button>`;
+    }).join('');
+
+    list.innerHTML = html;
+    list.querySelectorAll('[data-faction]').forEach(el => {
+      el.addEventListener('click', () => {
+        currentFaction = el.dataset.faction;
+        closeFactionDropdown();
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+  }
+
+  function openFactionDropdown() {
+    renderFactionDropdown();
+    document.getElementById('factionDropdown').classList.add('is-open');
+    document.getElementById('factionSelector').classList.add('is-open');
+  }
+  function closeFactionDropdown() {
+    document.getElementById('factionDropdown').classList.remove('is-open');
+    document.getElementById('factionSelector').classList.remove('is-open');
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('grid');
+    if (!currentFaction) { grid.innerHTML = ''; return; }
+
+    if (currentFaction === ALL_FACTIONS) {
+      const factions = getFactionList();
+      const sections = [];
+      for (const f of factions) {
+        const items = applyFilter(itemsByFaction(f));
+        if (!items.length) continue;
+        const s = computeFactionStats(f);
+        sections.push(
+          `<div class="group-header">
+            <span class="gh-name">${escapeHtml(f)}</span>
+            <span class="gh-stat"><span class="own">${s.owned}</span>/${s.total} · ${items.length} shown</span>
+          </div>` +
+          items.map(renderCard).join('')
+        );
+      }
+      grid.innerHTML = sections.length
+        ? sections.join('')
+        : `<div class="empty-state" style="grid-column:1/-1"><div class="em-title">No matches</div><div>Try a different filter.</div></div>`;
+    } else {
+      const all = itemsByFaction(currentFaction);
+      const filtered = applyFilter(all);
+      grid.innerHTML = filtered.length
+        ? filtered.map(renderCard).join('')
+        : `<div class="empty-state" style="grid-column:1/-1"><div class="em-title">No matches</div><div>Try a different filter or pick another faction.</div></div>`;
+    }
+
+    grid.querySelectorAll('[data-item-id]').forEach(el => {
+      el.addEventListener('click', () => openItem(el.dataset.itemId));
+    });
+  }
+
+  function renderCard(item) {
+    const s = getItemState(item.id);
+    const classes = ['card'];
+    if (s.have) classes.push('is-owned');
+    if (s.damaged) classes.push('is-damaged');
+    const badges = [];
+    if (s.have) badges.push(`<span class="badge b-owned">×${s.quantity || 1}</span>`);
+    if (s.wishlist) badges.push(`<span class="badge b-wish" title="Wishlist">★</span>`);
+    if (s.damaged) badges.push(`<span class="badge b-damaged" title="Damaged">⚠</span>`);
+    const itemNum = String(item.item_order).padStart(2, '0');
+    const imgSrc = imageSrcForItem(item);
+    const imgTag = imgSrc
+      ? `<img class="thumb" loading="lazy" src="${escapeAttr(imgSrc)}" alt="${escapeAttr(item.name_role)}" onerror="this.style.display='none'">`
+      : '';
+    const fallback = `<span class="thumb-fallback">
+      <svg class="placeholder-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 22c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
+      ${escapeHtml(item.name_role || '—')}
+    </span>`;
+    return `<div class="${classes.join(' ')}" data-item-id="${escapeAttr(item.id)}">
+      <div class="thumb-wrap">
+        ${fallback}
+        ${imgTag}
+        <div class="badges">${badges.join('')}</div>
+      </div>
+      <div class="card-body">
+        <div class="card-name">${escapeHtml(item.name_role)}</div>
+        <div class="card-meta">
+          <span class="num">#${itemNum}</span>
+          <span class="code">${escapeHtml(item.item_code)}</span>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderFactionStats() {
+    const el = document.getElementById('factionStats');
+    if (!currentFaction) { el.innerHTML = ''; return; }
+    const isAll = currentFaction === ALL_FACTIONS;
+    const s = isAll ? computeGlobalStats() : computeFactionStats(currentFaction);
+    const label = isAll ? 'Entire Collection' : currentFaction;
+    const pct = s.total ? Math.round(s.owned / s.total * 100) : 0;
+    el.innerHTML = `
+      <div class="stats-headline">
+        <span style="color: var(--owned);">${s.owned}</span><span class="of">of</span><span class="total-num">${s.total}</span>
+      </div>
+      <div class="stats-pct">${escapeHtml(label)} · ${pct}% Complete${s.totalUnits > s.owned ? ` · ${s.totalUnits} total models` : ''}</div>
+      <div class="progress"><div class="progress-fill" style="width: ${pct}%"></div></div>
+      <div class="stats-breakdown">
+        <div class="stat-cell owned"><div class="label">Owned</div><div class="value">${s.owned}</div></div>
+        <div class="stat-cell wish"><div class="label">Wishlist</div><div class="value">${s.wish}</div></div>
+        <div class="stat-cell damaged"><div class="label">Damaged</div><div class="value">${s.damaged}</div></div>
+      </div>
+    `;
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderGrid();
+    renderFactionStats();
+  }
+
+  // ========== ITEM DETAIL MODAL ==========
+  function openItem(id) {
+    const item = CATALOG.find(i => i.id === id);
+    if (!item) return;
+    openItemId = id;
+    renderItemModal();
+    document.getElementById('itemModal').classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeItem() {
+    document.getElementById('itemModal').classList.remove('is-open');
+    document.body.style.overflow = '';
+    openItemId = null;
+  }
+
+  function renderItemModal() {
+    const item = CATALOG.find(i => i.id === openItemId);
+    if (!item) return;
+    const s = getItemState(item.id);
+    const sculptorVal = item.sculptor || '—';
+    const citadelVal = item.citadel_id || '—';
+    const flags = [];
+    if (item.cross_faction) flags.push('<span class="cross-flag">CROSS-FACTION</span>');
+    if (item.is_custom) flags.push('<span class="custom-flag">CUSTOM</span>');
+
+    const imgSrc = imageSrcForItem(item);
+    const imgEl = imgSrc
+      ? `<img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(item.name_role)}" onerror="this.style.display='none'">`
+      : '';
+    const fallbackEl = `<div class="modal-thumb-fallback">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.55;margin-bottom:8px"><circle cx="12" cy="8" r="4"/><path d="M4 22c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
+      <div>${escapeHtml(item.name_role || 'No image')}</div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.1em;margin-top:6px;opacity:0.7;text-shadow:0 2px 4px rgba(0,0,0,0.85)">PLACEHOLDER</div>
+    </div>`;
+
+    const resetBtn = hasCustomImage(item) && item.thumbnail_file
+      ? `<button class="reset-image-btn" id="resetImageBtn" title="Restore original">↺ Original</button>`
+      : '';
+
+    document.getElementById('itemModalBody').innerHTML = `
+      <div class="modal-thumb">
+        <button class="modal-close" id="closeItemBtn">×</button>
+        ${fallbackEl}
+        ${imgEl}
+        ${resetBtn}
+        <button class="replace-image-btn" id="replaceImageBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          ${hasCustomImage(item) ? 'Replace' : 'Add image'}
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-title">${escapeHtml(item.name_role)}</div>
+        <div class="modal-faction">
+          ${escapeHtml(item.faction)}
+          ${flags.length ? `<span class="sep">·</span>${flags.join(' <span class="sep">·</span> ')}` : ''}
+        </div>
+
+        <div class="info-grid">
+          <div class="info-row">
+            <div class="info-label">Item Code</div>
+            <div class="info-value mono">${escapeHtml(item.item_code)}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-label">Citadel ID</div>
+            <div class="info-value mono ${citadelVal === '—' ? 'empty' : ''}">${escapeHtml(citadelVal)}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-label">Sculptor</div>
+            <div class="info-value ${sculptorVal === '—' ? 'empty' : ''}">${escapeHtml(sculptorVal)}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-label">Edition</div>
+            <div class="info-value">${escapeHtml(item.game_edition)}</div>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-label">
+            <span class="label-icon" style="color: var(--owned); border-color: var(--owned);">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <div class="label-stack">
+              <span class="label-text">Owned</span>
+              <span class="label-sub">In your collection</span>
+            </div>
+          </div>
+          <div class="switch ${s.have ? 'on' : ''}" id="haveSwitch" role="switch" aria-checked="${s.have}"></div>
+        </div>
+
+        <div class="qty-row ${s.have ? 'visible' : ''}" id="qtyRow">
+          <div class="qty-label">Quantity</div>
+          <div class="qty-stepper">
+            <button class="qty-btn" id="qtyMinus" ${s.quantity <= 1 ? 'disabled' : ''}>−</button>
+            <div class="qty-value" id="qtyValue">${s.quantity || 1}</div>
+            <button class="qty-btn" id="qtyPlus">+</button>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-label">
+            <span class="label-icon" style="color: var(--wish); border-color: var(--wish);">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0"><polygon points="12 2 15 9 22 10 17 15 19 22 12 18 5 22 7 15 2 10 9 9"/></svg>
+            </span>
+            <div class="label-stack">
+              <span class="label-text">Wishlist</span>
+              <span class="label-sub">Want to acquire</span>
+            </div>
+          </div>
+          <div class="switch wish ${s.wishlist ? 'on' : ''}" id="wishSwitch" role="switch" aria-checked="${s.wishlist}"></div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-label">
+            <span class="label-icon" style="color: var(--damaged); border-color: var(--damaged);">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+            <div class="label-stack">
+              <span class="label-text">Damaged</span>
+              <span class="label-sub">Needs repair</span>
+            </div>
+          </div>
+          <div class="switch damaged ${s.damaged ? 'on' : ''}" id="damagedSwitch" role="switch" aria-checked="${s.damaged}"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn-danger" id="deleteItemBtn">Delete from catalog</button>
+        </div>
+      </div>
+    `;
+    bindItemModalEvents();
+  }
+
+  function bindItemModalEvents() {
+    document.getElementById('closeItemBtn').addEventListener('click', closeItem);
+    document.getElementById('haveSwitch').addEventListener('click', () => {
+      const s = getItemState(openItemId);
+      setItemState(openItemId, { have: !s.have });
+      renderItemModal(); renderAll();
+    });
+    document.getElementById('wishSwitch').addEventListener('click', () => {
+      const s = getItemState(openItemId);
+      setItemState(openItemId, { wishlist: !s.wishlist });
+      renderItemModal(); renderAll();
+    });
+    document.getElementById('damagedSwitch').addEventListener('click', () => {
+      const s = getItemState(openItemId);
+      setItemState(openItemId, { damaged: !s.damaged });
+      renderItemModal(); renderAll();
+    });
+    document.getElementById('qtyMinus').addEventListener('click', () => {
+      const s = getItemState(openItemId);
+      if (s.quantity > 1) { setItemState(openItemId, { quantity: s.quantity - 1 }); renderItemModal(); renderAll(); }
+    });
+    document.getElementById('qtyPlus').addEventListener('click', () => {
+      const s = getItemState(openItemId);
+      setItemState(openItemId, { quantity: (s.quantity || 1) + 1 });
+      renderItemModal(); renderAll();
+    });
+    document.getElementById('replaceImageBtn').addEventListener('click', () => {
+      imageReplaceTargetId = openItemId;
+      openImagePicker();
+    });
+    const resetBtn = document.getElementById('resetImageBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', async () => {
+        try {
+          await idbDelete(openItemId);
+          const url = IMAGE_MAP.get(openItemId);
+          if (url) { URL.revokeObjectURL(url); IMAGE_MAP.delete(openItemId); }
+          renderItemModal(); renderAll();
+          toast('Original image restored');
+        } catch (e) { toast('Reset failed: ' + e.message, true); }
+      });
+    }
+    document.getElementById('deleteItemBtn').addEventListener('click', () => {
+      const item = CATALOG.find(i => i.id === openItemId);
+      if (!item) return;
+      confirmDialog({
+        title: 'Delete this item?',
+        message: `Remove <strong>${escapeHtml(item.name_role)}</strong> (${escapeHtml(item.item_code)}) from <strong>${escapeHtml(item.faction)}</strong>? You can restore by re-importing a backup.`,
+        confirmLabel: 'Delete',
+      }).then(async (ok) => {
+        if (!ok) return;
+        const removedId = openItemId;
+        deleteCatalogItem(removedId);
+        try {
+          await idbDelete(removedId);
+          const url = IMAGE_MAP.get(removedId);
+          if (url) { URL.revokeObjectURL(url); IMAGE_MAP.delete(removedId); }
+        } catch (e) { /* non-fatal */ }
+        toast(`Deleted: ${item.name_role}`);
+        closeItem();
+        if (currentFaction !== ALL_FACTIONS && !CATALOG.some(i => i.faction === currentFaction)) {
+          const factions = getFactionList();
+          currentFaction = factions[0] || ALL_FACTIONS;
+        }
+        renderAll();
+      });
+    });
+  }
+
+  // ========== IMAGE PICKER ==========
+  function openImagePicker() {
+    document.getElementById('pickerModal').classList.add('is-open');
+  }
+  function closeImagePicker() {
+    document.getElementById('pickerModal').classList.remove('is-open');
+  }
+  document.getElementById('pickCamera').addEventListener('click', () => {
+    closeImagePicker();
+    document.getElementById('imageInputCamera').click();
+  });
+  document.getElementById('pickLibrary').addEventListener('click', () => {
+    closeImagePicker();
+    document.getElementById('imageInputLibrary').click();
+  });
+  document.getElementById('pickCancel').addEventListener('click', () => {
+    imageReplaceTargetId = null;
+    closeImagePicker();
+  });
+  document.getElementById('pickerModal').addEventListener('click', (e) => {
+    if (e.target.id === 'pickerModal') {
+      imageReplaceTargetId = null;
+      closeImagePicker();
+    }
+  });
+
+  async function handleImageFile(file) {
+    if (!file || !imageReplaceTargetId) return;
+    const targetId = imageReplaceTargetId;
+    imageReplaceTargetId = null;
+    try {
+      toast('Processing image...');
+      const blob = await processFileToBlob(file);
+      await idbPut(targetId, blob);
+      const oldUrl = IMAGE_MAP.get(targetId);
+      if (oldUrl) URL.revokeObjectURL(oldUrl);
+      IMAGE_MAP.set(targetId, URL.createObjectURL(blob));
+      if (openItemId === targetId) renderItemModal();
+      renderAll();
+      toast('Image saved');
+    } catch (err) {
+      toast('Image error: ' + err.message, true);
+    }
+  }
+  document.getElementById('imageInputCamera').addEventListener('change', async (e) => {
+    await handleImageFile(e.target.files && e.target.files[0]);
+    e.target.value = '';
+  });
+  document.getElementById('imageInputLibrary').addEventListener('change', async (e) => {
+    await handleImageFile(e.target.files && e.target.files[0]);
+    e.target.value = '';
+  });
+
+  // ========== ADD-TO-CATALOG ==========
+  function openAddModal() {
+    if (currentFaction === ALL_FACTIONS || !currentFaction) return;
+    document.getElementById('addFormSub').textContent = `to ${currentFaction}`;
+    ['add-name','add-code','add-sculptor','add-citadel'].forEach(id => {
+      document.getElementById(id).value = '';
+      document.getElementById(id).classList.remove('invalid');
+    });
+    ['add-name-err','add-code-err'].forEach(id => document.getElementById(id).classList.remove('show'));
+    document.getElementById('addCrossSwitch').classList.remove('on');
+    document.getElementById('addModal').classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => document.getElementById('add-name').focus(), 50);
+  }
+  function closeAddModal() {
+    document.getElementById('addModal').classList.remove('is-open');
+    document.body.style.overflow = '';
+  }
+  document.getElementById('addItemBtn').addEventListener('click', openAddModal);
+  document.getElementById('addClose').addEventListener('click', closeAddModal);
+  document.getElementById('addCancel').addEventListener('click', closeAddModal);
+  document.getElementById('addCrossSwitch').addEventListener('click', (e) => {
+    e.currentTarget.classList.toggle('on');
+  });
+  document.getElementById('addSubmit').addEventListener('click', () => {
+    const name = document.getElementById('add-name').value.trim();
+    const code = document.getElementById('add-code').value.trim();
+    const sculptor = document.getElementById('add-sculptor').value.trim();
+    const citadel = document.getElementById('add-citadel').value.trim();
+    const cross = document.getElementById('addCrossSwitch').classList.contains('on');
+
+    let valid = true;
+    if (!name) {
+      document.getElementById('add-name').classList.add('invalid');
+      document.getElementById('add-name-err').classList.add('show');
+      valid = false;
+    }
+    if (!code) {
+      document.getElementById('add-code').classList.add('invalid');
+      document.getElementById('add-code-err').classList.add('show');
+      valid = false;
+    }
+    if (!valid) return;
+
+    const targetFaction = currentFaction;
+    const newItem = {
+      id: `item_custom_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,
+      catalog_name: 'BloodBowl',
+      faction_order: nextFactionOrder(targetFaction),
+      faction: targetFaction,
+      game_edition: '2nd edition',
+      item_order: nextItemOrder(targetFaction),
+      item_code: code,
+      name_role: name,
+      sculptor: sculptor,
+      citadel_id: citadel,
+      thumbnail_file: '',
+      cross_faction: cross,
+      is_custom: true,
+    };
+    addCatalogItem(newItem);
+    closeAddModal();
+    renderAll();
+    toast(`Added: ${name}`);
+    setTimeout(() => openItem(newItem.id), 200);
+  });
+
+  // ========== FILTER ==========
+  document.getElementById('filterBar').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-filter]');
+    if (!chip) return;
+    document.querySelectorAll('[data-filter]').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    currentFilter = chip.dataset.filter;
+    renderGrid();
+  });
+
+  // ========== FACTION DROPDOWN ==========
+  document.getElementById('factionSelector').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (document.getElementById('factionDropdown').classList.contains('is-open')) closeFactionDropdown();
+    else openFactionDropdown();
+  });
+  document.getElementById('factionDropdown').addEventListener('click', (e) => {
+    if (e.target.id === 'factionDropdown') closeFactionDropdown();
+  });
+
+  // ========== SETTINGS ==========
+  document.getElementById('settingsBtn').addEventListener('click', () => {
+    const customCount = IMAGE_MAP.size;
+    const additionsCount = loadAdditions().length;
+    const deletionsCount = loadDeletions().size;
+    document.getElementById('dbInfo').textContent =
+      `${CATALOG.length} items (${additionsCount} added, ${deletionsCount} hidden) · ${getFactionList().length} factions · ${customCount} custom image${customCount === 1 ? '' : 's'}`;
+    document.getElementById('settingsModal').classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+  });
+  document.querySelectorAll('[data-close-settings]').forEach(el => {
+    el.addEventListener('click', () => {
+      document.getElementById('settingsModal').classList.remove('is-open');
+      document.body.style.overflow = '';
+    });
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', async () => {
+    try {
+      toast('Preparing backup...');
+      const blobs = await idbGetAll();
+      const images = {};
+      for (const [id, blob] of blobs) images[id] = await blobToDataURL(blob);
+      const payload = {
+        app: 'BloodBowlTracker',
+        version: APP_VERSION,
+        exported_at: new Date().toISOString(),
+        deletions: [...loadDeletions()],
+        additions: loadAdditions(),
+        state: STATE,
+        images,
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const ts = new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+      a.download = `bbtracker-backup-${ts}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      const sizeKB = (blob.size / 1024).toFixed(1);
+      toast(`Backup downloaded (${sizeKB} KB)`);
+    } catch (e) { toast('Export failed: ' + e.message, true); }
+  });
+
+  document.getElementById('importBtn').addEventListener('click', () => {
+    document.getElementById('importInput').click();
+  });
+  document.getElementById('importInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (data.app !== 'BloodBowlTracker' || typeof data.state !== 'object') {
+        throw new Error('Not a valid BB Tracker backup');
+      }
+      const imageCount = data.images ? Object.keys(data.images).length : 0;
+
+      // Detect format
+      let backupFormat = 'unknown';
+      let importedCount = 0;
+      if (Array.isArray(data.deletions) && Array.isArray(data.additions)) {
+        backupFormat = 'v3';
+        importedCount = SEED_CATALOG.length - data.deletions.length + data.additions.length;
+      } else if (Array.isArray(data.catalog)) {
+        backupFormat = 'v2';
+        importedCount = data.catalog.length;
+      } else {
+        throw new Error('Backup has neither catalog nor deletions/additions');
+      }
+
+      const ok = await confirmDialog({
+        title: 'Import backup?',
+        message: `Replace your current customizations and tracking with the file's contents (<strong>${importedCount} items</strong>${imageCount ? `, <strong>${imageCount} custom image${imageCount === 1 ? '' : 's'}</strong>` : ''})?`,
+        confirmLabel: 'Import',
+      });
+      if (!ok) { e.target.value = ''; return; }
+
+      STATE = data.state;
+      saveState();
+
+      if (backupFormat === 'v3') {
+        saveDeletions(new Set(data.deletions));
+        saveAdditions(data.additions);
+      } else {
+        // v2: convert full catalog to delta vs. seed
+        const seedIds = new Set(SEED_CATALOG.map(i => i.id));
+        const importedIds = new Set(data.catalog.map(i => i.id));
+        const deletions = [...seedIds].filter(id => !importedIds.has(id));
+        const additions = data.catalog.filter(i => !seedIds.has(i.id));
+        saveDeletions(new Set(deletions));
+        saveAdditions(additions);
+      }
+
+      // Replace images
+      await idbClear();
+      if (data.images) {
+        for (const [id, dataUrl] of Object.entries(data.images)) {
+          try {
+            const blob = dataURLToBlob(dataUrl);
+            await idbPut(id, blob);
+          } catch (err) { console.warn(`Skipping image ${id}: ${err.message}`); }
+        }
+      }
+      await loadAllImages();
+
+      CATALOG = buildEffectiveCatalog();
+      const factions = getFactionList();
+      currentFaction = currentFaction === ALL_FACTIONS ? ALL_FACTIONS : (factions[0] || null);
+
+      document.getElementById('settingsModal').classList.remove('is-open');
+      document.body.style.overflow = '';
+      renderAll();
+      toast('Backup imported');
+    } catch (err) {
+      toast('Import failed: ' + err.message, true);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: 'Reset all tracking?',
+      message: 'Clear every owned/wishlist/damaged mark. Your catalog edits and custom images stay intact. <strong>This cannot be undone</strong> unless you have a backup.',
+      confirmLabel: 'Reset',
+    });
+    if (!ok) return;
+    STATE = {};
+    saveState();
+    document.getElementById('settingsModal').classList.remove('is-open');
+    document.body.style.overflow = '';
+    renderAll();
+    toast('Tracking cleared');
+  });
+
+  // ========== CONFIRM ==========
+  let confirmResolver = null;
+  function confirmDialog({ title, message, confirmLabel = 'Confirm' }) {
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmMsg').innerHTML = message;
+    document.getElementById('confirmOK').textContent = confirmLabel;
+    document.getElementById('confirmModal').classList.add('is-open');
+    return new Promise(resolve => { confirmResolver = resolve; });
+  }
+  document.getElementById('confirmOK').addEventListener('click', () => {
+    document.getElementById('confirmModal').classList.remove('is-open');
+    if (confirmResolver) { confirmResolver(true); confirmResolver = null; }
+  });
+  document.getElementById('confirmCancel').addEventListener('click', () => {
+    document.getElementById('confirmModal').classList.remove('is-open');
+    if (confirmResolver) { confirmResolver(false); confirmResolver = null; }
+  });
+
+  document.getElementById('itemModal').addEventListener('click', (e) => { if (e.target.id === 'itemModal') closeItem(); });
+  document.getElementById('addModal').addEventListener('click', (e) => { if (e.target.id === 'addModal') closeAddModal(); });
+  document.getElementById('settingsModal').addEventListener('click', (e) => {
+    if (e.target.id === 'settingsModal') {
+      e.target.classList.remove('is-open');
+      document.body.style.overflow = '';
+    }
+  });
+
+  // ========== UTIL ==========
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function escapeAttr(s) { return escapeHtml(s); }
+
+  let toastTimer = null;
+  function toast(msg, isError) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.toggle('error', !!isError);
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  // ========== INIT ==========
+  async function init() {
+    try {
+      const res = await fetch(SEED_URL, { cache: 'default' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      SEED_CATALOG = await res.json();
+    } catch (e) {
+      const bm = document.getElementById('bootMsg');
+      bm.classList.add('error');
+      bm.textContent = `Could not load catalog. ${e.message}. Check your connection and reload.`;
+      return;
+    }
+
+    migrateLegacyCatalog();
+    CATALOG = buildEffectiveCatalog();
+    STATE = loadState();
+    await loadAllImages();
+
+    const factions = getFactionList();
+    currentFaction = factions[0] || null;
+    renderAll();
+
+    document.getElementById('boot').classList.add('hidden');
+    setTimeout(() => document.getElementById('boot').remove(), 400);
+  }
+  init();
+
+  // ========== KEYBOARD ==========
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('confirmModal').classList.contains('is-open')) {
+      document.getElementById('confirmCancel').click(); return;
+    }
+    if (document.getElementById('pickerModal').classList.contains('is-open')) {
+      imageReplaceTargetId = null; closeImagePicker(); return;
+    }
+    if (document.getElementById('factionDropdown').classList.contains('is-open')) {
+      closeFactionDropdown(); return;
+    }
+    if (document.getElementById('addModal').classList.contains('is-open')) {
+      closeAddModal(); return;
+    }
+    if (document.getElementById('itemModal').classList.contains('is-open')) {
+      closeItem(); return;
+    }
+    if (document.getElementById('settingsModal').classList.contains('is-open')) {
+      document.getElementById('settingsModal').classList.remove('is-open');
+      document.body.style.overflow = '';
+    }
+  });
+
+})();
+
+// ========== SERVICE WORKER REGISTRATION ==========
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js')
+      .then(reg => console.log('Service worker registered:', reg.scope))
+      .catch(err => console.warn('Service worker registration failed:', err));
+  });
+}
+</script>
+
+</body>
+</html>
