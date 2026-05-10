@@ -2,7 +2,7 @@
 // Caches all static assets so the app runs offline after first load.
 // Bump CACHE_VERSION on every deploy that ships changed static files.
 
-const CACHE_VERSION = 'bbtracker-v3-2026-05-10';
+const CACHE_VERSION = 'bbtracker-v3-1-2026-05-10';
 const PRECACHE_URLS = [
   './',
   './index.html',
