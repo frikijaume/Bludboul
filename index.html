@@ -130,7 +130,7 @@
   .icon-btn:hover, .icon-btn:active { border-color: var(--owned); color: var(--owned); }
   .icon-btn svg { width: 18px; height: 18px; }
 
-  /* ====== FACTION SELECTOR ====== */
+  /* ====== FACTION + EDITION SELECTORS ====== */
   .faction-selector-bar {
     position: sticky;
     top: calc(max(env(safe-area-inset-top), 8px) + 56px);
@@ -139,6 +139,8 @@
     border-bottom: 1px solid var(--line);
     padding: 10px var(--pad);
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: flex-end;
   }
   .faction-selector {
@@ -154,7 +156,8 @@
     font-family: 'IBM Plex Sans', sans-serif;
     font-size: 13px;
     font-weight: 600;
-    min-width: 200px;
+    min-width: 165px;
+    flex: 0 1 auto;
     justify-content: space-between;
   }
   .faction-selector:hover { border-color: var(--owned); }
@@ -369,19 +372,36 @@
     display: block;
     filter: drop-shadow(0 4px 6px rgba(0,0,0,0.55));
   }
+  /* Name label: always visible at top-center of card, on top of image */
   .thumb-fallback {
-    position: absolute; inset: 0;
-    display: flex; align-items: center; justify-content: center;
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 6px 8px;
+    z-index: 2;
     color: #f0e8d8;
     font-family: 'Bungee', cursive;
     font-size: 11px;
     text-align: center;
-    padding: 8px;
-    z-index: 0;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.85);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.85), 0 0 6px rgba(0,0,0,0.5);
     letter-spacing: 0.05em;
+    pointer-events: none;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
   }
-  .thumb-fallback .placeholder-icon { display: block; margin: 0 auto 6px; opacity: 0.55; }
+  /* Placeholder person-icon: only shown when there's no image */
+  .thumb-empty-icon {
+    position: absolute;
+    inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 0;
+    color: #f0e8d8;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .thumb-empty-icon svg { width: 28px; height: 28px; }
 
   .badges {
     position: absolute;
@@ -502,7 +522,8 @@
     background: var(--bg);
     width: 100%;
     max-width: 520px;
-    max-height: 92vh;
+    max-height: 92vh;       /* fallback */
+    max-height: 92dvh;      /* dynamic viewport: shrinks when iOS Chrome bar appears so modal top stays visible */
     overflow-y: auto;
     border-top: 1px solid var(--line-2);
     border-left: 1px solid var(--line);
@@ -549,7 +570,8 @@
 
   .modal-close {
     position: absolute;
-    top: 10px; right: 10px;
+    top: max(10px, calc(env(safe-area-inset-top) + 10px));
+    right: 10px;
     z-index: 5;
     width: 36px; height: 36px;
     background: rgba(15, 13, 11, 0.9);
@@ -783,6 +805,25 @@
   }
   .form-field input[type="text"]:focus { outline: none; border-color: var(--owned); }
   .form-field input.invalid { border-color: var(--owned); }
+  .form-field select {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 36px 10px 12px;
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a8580' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    transition: border-color .15s ease;
+  }
+  .form-field select:focus { outline: none; border-color: var(--owned); }
+  .form-field select option { background: var(--surface); color: var(--text); }
   .form-field .err-msg {
     color: var(--owned);
     font-size: 11px;
@@ -970,6 +1011,16 @@
 </header>
 
 <div class="faction-selector-bar">
+  <button class="faction-selector" id="editionSelector" aria-haspopup="listbox">
+    <span class="fs-stack">
+      <span class="fs-label">Edition</span>
+      <span class="fs-value" id="esValue">ALL EDITIONS</span>
+    </span>
+    <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+      <span class="fs-count" id="esCount"></span>
+      <svg class="fs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </span>
+  </button>
   <button class="faction-selector" id="factionSelector" aria-haspopup="listbox">
     <span class="fs-stack">
       <span class="fs-label">Faction</span>
@@ -980,6 +1031,13 @@
       <svg class="fs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
     </span>
   </button>
+</div>
+
+<div class="faction-dropdown" id="editionDropdown" role="listbox">
+  <div class="faction-dropdown-panel">
+    <div class="faction-dropdown-header">Select Edition</div>
+    <div class="faction-dropdown-list" id="editionList"></div>
+  </div>
 </div>
 
 <div class="faction-dropdown" id="factionDropdown" role="listbox">
@@ -1047,6 +1105,15 @@
       <div class="form-field">
         <label for="add-citadel">Citadel ID</label>
         <input type="text" id="add-citadel" autocomplete="off" maxlength="40" placeholder="optional">
+      </div>
+      <div class="form-field">
+        <label for="add-edition">Edition</label>
+        <select id="add-edition">
+          <option value="1st edition">1st edition</option>
+          <option value="2nd edition" selected>2nd edition</option>
+          <option value="3rd edition">3rd edition</option>
+          <option value="4th edition">4th edition</option>
+        </select>
       </div>
       <div class="toggle-row" style="border-top: 1px solid var(--line); padding-top: 14px;">
         <div class="toggle-label">
@@ -1139,7 +1206,7 @@
     </div>
     <div style="padding: 16px 18px; border-top: 1px solid var(--line); font-size: 11px; color: var(--text-muted); font-family: 'IBM Plex Mono', monospace; line-height: 1.6;">
       <div id="dbInfo"></div>
-      <div style="margin-top:6px; opacity: 0.6;">v3.0 · PWA · OFFLINE-CAPABLE</div>
+      <div style="margin-top:6px; opacity: 0.6;">v3.1 · PWA · OFFLINE-CAPABLE</div>
     </div>
   </div>
 </div>
@@ -1173,6 +1240,12 @@
   const MIGRATION_FLAG = 'bbtracker_migration_v3_done';
   const LEGACY_CATALOG_KEY = 'bbtracker_catalog_v1';
   const ALL_FACTIONS = '__all__';
+  const ALL_EDITIONS = '__all_editions__';
+  const SUPPORTED_EDITIONS = ['1st edition', '2nd edition', '3rd edition', '4th edition'];
+  const ALWAYS_SHOW_FACTIONS = ['Boxes & Books'];
+  const FACTION_DEFAULTS = {
+    'Boxes & Books': { faction_order: 99 }
+  };
   const APP_VERSION = 3;
   const IMAGE_MAX_DIM = 800;
   const IMAGE_QUALITY = 0.82;
@@ -1184,6 +1257,7 @@
   let STATE = {};
   let IMAGE_MAP = new Map();   // itemId -> objectURL (for custom images)
   let currentFaction = null;
+  let currentEdition = ALL_EDITIONS;
   let currentFilter = 'all';
   let openItemId = null;
   let imageReplaceTargetId = null;
@@ -1274,15 +1348,35 @@
     saveAdditions(adds);
     CATALOG = buildEffectiveCatalog();
   }
+  function matchesEdition(item) {
+    if (currentEdition === ALL_EDITIONS) return true;
+    return (item.game_edition || '') === currentEdition;
+  }
   function getFactionList() {
+    // All factions present in the catalog (regardless of edition filter so user can navigate freely)
     const seen = new Set();
     const out = [];
     for (const item of CATALOG) {
       if (!seen.has(item.faction)) { seen.add(item.faction); out.push(item.faction); }
     }
+    // Always-shown factions (e.g. Boxes & Books) appear even with no items yet
+    for (const f of ALWAYS_SHOW_FACTIONS) {
+      if (!seen.has(f)) out.push(f);
+    }
     return out;
   }
+  function getEditionList() {
+    return [...SUPPORTED_EDITIONS];
+  }
+  // itemsByFaction respects the current edition filter
   function itemsByFaction(faction) {
+    return CATALOG
+      .filter(i => i.faction === faction)
+      .filter(matchesEdition)
+      .sort((a, b) => a.item_order - b.item_order);
+  }
+  // Same but ignoring edition (used for "next item order" when adding)
+  function allItemsByFaction(faction) {
     return CATALOG.filter(i => i.faction === faction).sort((a, b) => a.item_order - b.item_order);
   }
   function applyFilter(items) {
@@ -1299,13 +1393,15 @@
     });
   }
   function nextItemOrder(faction) {
-    const items = itemsByFaction(faction);
+    const items = allItemsByFaction(faction);
     if (!items.length) return 1;
     return Math.max(...items.map(i => i.item_order || 0)) + 1;
   }
   function nextFactionOrder(faction) {
     const sample = CATALOG.find(i => i.faction === faction);
-    return sample ? sample.faction_order : (CATALOG.length ? Math.max(...CATALOG.map(i => i.faction_order || 0)) + 1 : 1);
+    if (sample) return sample.faction_order;
+    if (FACTION_DEFAULTS[faction]) return FACTION_DEFAULTS[faction].faction_order;
+    return CATALOG.length ? Math.max(...CATALOG.map(i => i.faction_order || 0)) + 1 : 1;
   }
 
   // ========== INDEXEDDB (custom images) ==========
@@ -1436,17 +1532,22 @@
     return { total: items.length, owned, wish, damaged, totalUnits };
   }
   function computeGlobalStats() {
-    let owned = 0, wish = 0, damaged = 0, totalUnits = 0;
+    let owned = 0, wish = 0, damaged = 0, totalUnits = 0, total = 0;
     for (const i of CATALOG) {
+      if (!matchesEdition(i)) continue;
+      total++;
       const s = getItemState(i.id);
       if (s.have) { owned++; totalUnits += s.quantity || 1; }
       if (s.wishlist) wish++;
       if (s.damaged) damaged++;
     }
-    return { total: CATALOG.length, owned, wish, damaged, totalUnits };
+    return { total, owned, wish, damaged, totalUnits };
   }
 
   // ========== RENDER ==========
+  function editionLabel() {
+    return currentEdition === ALL_EDITIONS ? 'ALL EDITIONS' : currentEdition.toUpperCase();
+  }
   function renderHeader() {
     const isAll = currentFaction === ALL_FACTIONS;
     const titleEl = document.getElementById('factionTitle');
@@ -1455,12 +1556,15 @@
 
     if (isAll) {
       titleEl.textContent = 'All Factions';
-      metaEl.textContent = `${getFactionList().length} factions · ${CATALOG.length} items`;
+      const totalShown = CATALOG.filter(matchesEdition).length;
+      const editionLbl = currentEdition === ALL_EDITIONS ? 'all editions' : currentEdition;
+      metaEl.textContent = `${getFactionList().length} factions · ${totalShown} items · ${editionLbl}`;
       addBtn.style.display = 'none';
     } else if (currentFaction) {
       titleEl.textContent = currentFaction;
       const items = itemsByFaction(currentFaction);
-      metaEl.textContent = items.length ? `${items[0].game_edition} · ${items.length} models` : '';
+      const editionLbl = currentEdition === ALL_EDITIONS ? 'all editions' : currentEdition;
+      metaEl.textContent = `${editionLbl} · ${items.length} model${items.length === 1 ? '' : 's'}`;
       addBtn.style.display = '';
     } else {
       titleEl.textContent = '—';
@@ -1473,6 +1577,7 @@
     document.getElementById('globalStat').innerHTML =
       `<span class="num">${g.owned}</span><span class="total">/ ${g.total}</span><span class="pct">${pct}%</span>`;
 
+    // Faction selector display
     document.getElementById('fsValue').textContent = isAll ? 'ALL FACTIONS' : (currentFaction || '—');
     if (isAll) {
       document.getElementById('fsCount').innerHTML = `${g.owned}<span class="total">/${g.total}</span>`;
@@ -1482,6 +1587,10 @@
     } else {
       document.getElementById('fsCount').textContent = '';
     }
+
+    // Edition selector display
+    document.getElementById('esValue').textContent = editionLabel();
+    document.getElementById('esCount').innerHTML = `${g.owned}<span class="total">/${g.total}</span>`;
   }
 
   function renderFactionDropdown() {
@@ -1522,6 +1631,53 @@
   function closeFactionDropdown() {
     document.getElementById('factionDropdown').classList.remove('is-open');
     document.getElementById('factionSelector').classList.remove('is-open');
+  }
+
+  function renderEditionDropdown() {
+    const list = document.getElementById('editionList');
+    const editions = getEditionList();
+
+    // Count of items per edition (regardless of currentFaction so user sees full picture)
+    const countFor = (ed) => CATALOG.filter(i => (i.game_edition || '') === ed).length;
+    const ownedFor = (ed) => CATALOG.filter(i => (i.game_edition || '') === ed && getItemState(i.id).have).length;
+
+    const allTotal = CATALOG.length;
+    const allOwned = CATALOG.filter(i => getItemState(i.id).have).length;
+
+    let html = `<button class="faction-option is-all ${currentEdition === ALL_EDITIONS ? 'active' : ''}" data-edition="${ALL_EDITIONS}">
+      <span class="fo-name">All Editions</span>
+      <span class="fo-count"><span class="own">${allOwned}</span>/${allTotal}</span>
+    </button>
+    <div class="faction-option-divider"></div>`;
+
+    html += editions.map(ed => {
+      const total = countFor(ed);
+      const owned = ownedFor(ed);
+      return `<button class="faction-option ${ed === currentEdition ? 'active' : ''}" data-edition="${escapeAttr(ed)}">
+        <span class="fo-name">${escapeHtml(ed)}</span>
+        <span class="fo-count"><span class="own">${owned}</span>/${total}</span>
+      </button>`;
+    }).join('');
+
+    list.innerHTML = html;
+    list.querySelectorAll('[data-edition]').forEach(el => {
+      el.addEventListener('click', () => {
+        currentEdition = el.dataset.edition;
+        closeEditionDropdown();
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+  }
+
+  function openEditionDropdown() {
+    renderEditionDropdown();
+    document.getElementById('editionDropdown').classList.add('is-open');
+    document.getElementById('editionSelector').classList.add('is-open');
+  }
+  function closeEditionDropdown() {
+    document.getElementById('editionDropdown').classList.remove('is-open');
+    document.getElementById('editionSelector').classList.remove('is-open');
   }
 
   function renderGrid() {
@@ -1573,14 +1729,13 @@
     const imgTag = imgSrc
       ? `<img class="thumb" loading="lazy" src="${escapeAttr(imgSrc)}" alt="${escapeAttr(item.name_role)}" onerror="this.style.display='none'">`
       : '';
-    const fallback = `<span class="thumb-fallback">
-      <svg class="placeholder-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 22c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
-      ${escapeHtml(item.name_role || '—')}
-    </span>`;
+    const emptyIcon = imgSrc ? '' : `<span class="thumb-empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 22c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></span>`;
+    const nameOverlay = `<span class="thumb-fallback">${escapeHtml(item.name_role || '—')}</span>`;
     return `<div class="${classes.join(' ')}" data-item-id="${escapeAttr(item.id)}">
       <div class="thumb-wrap">
-        ${fallback}
+        ${emptyIcon}
         ${imgTag}
+        ${nameOverlay}
         <div class="badges">${badges.join('')}</div>
       </div>
       <div class="card-body">
@@ -1884,6 +2039,9 @@
     });
     ['add-name-err','add-code-err'].forEach(id => document.getElementById(id).classList.remove('show'));
     document.getElementById('addCrossSwitch').classList.remove('on');
+    // Default edition: current filter if specific, else 2nd edition
+    const editionSel = document.getElementById('add-edition');
+    editionSel.value = (currentEdition === ALL_EDITIONS) ? '2nd edition' : currentEdition;
     document.getElementById('addModal').classList.add('is-open');
     document.body.style.overflow = 'hidden';
     setTimeout(() => document.getElementById('add-name').focus(), 50);
@@ -1903,6 +2061,7 @@
     const code = document.getElementById('add-code').value.trim();
     const sculptor = document.getElementById('add-sculptor').value.trim();
     const citadel = document.getElementById('add-citadel').value.trim();
+    const edition = document.getElementById('add-edition').value;
     const cross = document.getElementById('addCrossSwitch').classList.contains('on');
 
     let valid = true;
@@ -1924,7 +2083,7 @@
       catalog_name: 'BloodBowl',
       faction_order: nextFactionOrder(targetFaction),
       faction: targetFaction,
-      game_edition: '2nd edition',
+      game_edition: edition,
       item_order: nextItemOrder(targetFaction),
       item_code: code,
       name_role: name,
@@ -1955,10 +2114,18 @@
   document.getElementById('factionSelector').addEventListener('click', (e) => {
     e.stopPropagation();
     if (document.getElementById('factionDropdown').classList.contains('is-open')) closeFactionDropdown();
-    else openFactionDropdown();
+    else { closeEditionDropdown(); openFactionDropdown(); }
   });
   document.getElementById('factionDropdown').addEventListener('click', (e) => {
     if (e.target.id === 'factionDropdown') closeFactionDropdown();
+  });
+  document.getElementById('editionSelector').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (document.getElementById('editionDropdown').classList.contains('is-open')) closeEditionDropdown();
+    else { closeFactionDropdown(); openEditionDropdown(); }
+  });
+  document.getElementById('editionDropdown').addEventListener('click', (e) => {
+    if (e.target.id === 'editionDropdown') closeEditionDropdown();
   });
 
   // ========== SETTINGS ==========
@@ -2179,6 +2346,9 @@
     }
     if (document.getElementById('factionDropdown').classList.contains('is-open')) {
       closeFactionDropdown(); return;
+    }
+    if (document.getElementById('editionDropdown').classList.contains('is-open')) {
+      closeEditionDropdown(); return;
     }
     if (document.getElementById('addModal').classList.contains('is-open')) {
       closeAddModal(); return;
