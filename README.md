@@ -1,6 +1,6 @@
 # Blood Bowl Tracker
 
-A personal Progressive Web App (PWA) for tracking a Blood Bowl miniatures collection. Browse the 219-item 2nd Edition catalog by faction, mark what you own (with quantities), wishlist, or damaged, and replace thumbnails with your own photos. Works offline. Each device keeps its own private data — nothing is synced or shared.
+A personal Progressive Web App (PWA) for tracking a Blood Bowl miniatures collection. Browse the initial 219-item 2nd Edition catalog by faction, but the calatog will be extended by adding new editions and their collections, mark what you own (with quantities), wishlist, or damaged, and replace thumbnails with your own photos. Works offline. Each device keeps its own private data — nothing is synced or shared.
 
 ## Live site
 
@@ -13,7 +13,7 @@ After deployment, the app lives at the URL provided by your hosting platform (e.
 ├── index.html              # the application (HTML + CSS + JS in one file)
 ├── manifest.json           # PWA manifest (name, icons, install behavior)
 ├── service-worker.js       # offline cache for static assets
-├── catalog_seed.json       # starter catalog (219 items, 19 factions)
+├── catalog_seed.json       # starter catalog (219 items, 17 factions)
 ├── pitch.jpg               # background field image used behind every miniature
 ├── thumbnails/             # 217 PNG thumbnails referenced by catalog_seed.json
 └── icons/                  # PWA icons (192, 512, maskable, apple-touch, favicon)
